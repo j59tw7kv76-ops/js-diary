@@ -527,11 +527,28 @@ mark.hl-blue,.rtsw.hl-blue{background:#cfe8ff}mark.hl-orange,.rtsw.hl-orange{bac
 .fmtext.rich{display:block;overflow:auto}
 .km-text.rich{min-height:1.6em;padding:2px 0}
 /* ---- 휴대폰 앱 화면: 아래 탭으로 나눠 보기 ---- */
-.tabbar{display:none}
+.tabbar,.mview{display:none}
 @media (max-width:640px){
+  .mview{display:block;background:var(--paper);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:0 -8px}
+  body[data-tab="plan"] #hlPanel{order:2}
+  .mdow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;font-size:.8rem;font-weight:700;padding:7px 0;background:var(--faint)}
+  .mdow :nth-child(6),.mday.sat{color:var(--c-blue)}.mdow :nth-child(7),.mday.sun{color:var(--holiday)}
+  .mweek{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:20px;grid-template-rows:32px;row-gap:3px;min-height:76px;padding-bottom:7px;border-top:1px solid var(--line)}
+  .mday{position:absolute;top:0;bottom:0;width:calc(100%/7);left:calc(var(--i)*100%/7);border:none;border-left:1px solid var(--line);background:none;color:var(--fg);font:600 .9rem var(--font-num);padding:5px 0 0;display:flex;justify-content:center;align-items:flex-start;cursor:pointer;touch-action:manipulation}
+  .mday[style*="--i:0"]{border-left:none}
+  .mday span{min-width:24px;height:24px;line-height:24px;border-radius:12px;text-align:center}
+  .mday.off span{opacity:.4}
+  .mday.today span{background:var(--accent);color:var(--paper)}
+  .mday:active{background:var(--accent-soft)}
+  .mday:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .mbar{position:relative;pointer-events:none;background:var(--hc);font-size:.75rem;font-weight:500;line-height:20px;padding:0 5px;white-space:nowrap;overflow:hidden}
+  .mbar.s{margin-left:3px;border-radius:5px 0 0 5px}.mbar.e{margin-right:3px;border-radius:0 5px 5px 0}.mbar.s.e{border-radius:5px}
+  .mempty{margin:0;padding:12px;font-size:.85rem;color:var(--muted);text-align:center;border-top:1px solid var(--line)}
   .wrap{display:flex;flex-direction:column;gap:12px;padding-top:10px;padding-bottom:84px}
   .wrap>*{min-width:0}
-  body:not([data-tab="cal"]) :is(.monthnav,.scroller,.stick-layer),
+  body:not([data-tab="cal"]) :is(.scroller,.stick-layer),
+  body:not([data-tab="cal"]):not([data-tab="plan"]) .monthnav,
+  body:not([data-tab="plan"]) .mview,
   body:not([data-tab="cal"]):not([data-tab="memo"]) .keymemo,
   body:not([data-tab="check"]) #notesPanel,
   body:not([data-tab="memo"]) #freePanel,
@@ -669,6 +686,7 @@ mark.hl-blue,.rtsw.hl-blue{background:#cfe8ff}mark.hl-orange,.rtsw.hl-orange{bac
     <button type="button" class="ghostbtn" id="pdfOpen">PDF 내보내기</button>
     <button type="button" class="ghostbtn" id="monClose"></button>
   </nav>
+  <section class="mview" id="mview" aria-label="월간 하이라이트 달력"></section>
   <div class="scroller">
     <div class="grid" id="grid" role="grid" aria-label="달력"></div>
   </div>
@@ -690,7 +708,7 @@ mark.hl-blue,.rtsw.hl-blue{background:#cfe8ff}mark.hl-orange,.rtsw.hl-orange{bac
   <button type="button" data-t="cal"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>달력</button>
   <button type="button" data-t="check"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.2l3 3 5-6"/></svg>체크</button>
   <button type="button" data-t="memo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v11l-5 5H5zM19 15h-5v5M8.5 9h7M8.5 13h4"/></svg>메모</button>
-  <button type="button" data-t="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M8 12h12M4 17h8" stroke-width="3.5"/></svg>기간 표시</button>
+  <button type="button" data-t="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M8 12h12M4 17h8" stroke-width="3.5"/></svg>월간</button>
   <button type="button" data-t="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>더보기</button>
 </nav>
 <div class="modal" id="diaryModal" hidden>
@@ -1106,10 +1124,41 @@ mark.hl-blue,.rtsw.hl-blue{background:#cfe8ff}mark.hl-orange,.rtsw.hl-orange{bac
   }
   function stopRangeEdit(){ rangeEditing=null; clearRangeForm(); document.getElementById("hlAdd").textContent="기간 표시"; document.getElementById("hlCancel").hidden=true; }
   document.getElementById("hlCancel").addEventListener("click",()=>{ stopRangeEdit(); renderRanges(); });
+  // ---- 휴대폰 월간 탭: 한 달 달력에 Highlight를 이어진 막대로 표시. 날짜를 누르면 그날로 이동 ----
+  function renderMonth(rs){
+    const box=document.getElementById("mview"), [y,m]=MONTHS[cur], today=key(new Date()); box.textContent="";
+    const el=(tag,cls,text)=>{ const e=document.createElement(tag); e.className=cls; if(text!=null) e.textContent=text; return e; };
+    const dow=el("div","mdow"); DOW.forEach(d=>dow.appendChild(el("span","",d))); box.appendChild(dow);
+    const d=new Date(y,m,1); d.setDate(d.getDate()-((d.getDay()+6)%7)); const end=new Date(y,m+1,0);
+    while(d<=end){
+      const wk=el("div","mweek"), ks=[];
+      for(let i=0;i<7;i++){
+        const k=key(d), off=d.getMonth()!==m, on=rs.filter(r=>r.s<=k&&r.e>=k).map(r=>r.n), b=el("button","mday"+(off?" off":"")+(k===today?" today":"")+(i===6||HOLIDAYS[k]?" sun":i===5?" sat":""));
+        b.type="button"; b.style.setProperty("--i",i); b.appendChild(el("span","",d.getDate())); ks.push(k);
+        b.setAttribute("aria-label",(d.getMonth()+1)+"월 "+d.getDate()+"일"+(HOLIDAYS[k]?" "+HOLIDAYS[k]:"")+(on.length?", "+on.join(", "):""));
+        b.addEventListener("click",()=>openDay(k)); wk.appendChild(b); d.setDate(d.getDate()+1);
+      }
+      const ends=[];
+      rs.filter(r=>r.s<=ks[6]&&r.e>=ks[0]).forEach(r=>{
+        const st=r.s>=ks[0], en=r.e<=ks[6], a=st?ks.indexOf(r.s):0, z=en?ks.indexOf(r.e):6;
+        let L=0; while(ends[L]>=a) L++; ends[L]=z;
+        const bar=el("div","mbar"+(st?" s":"")+(en?" e":""),r.n); bar.setAttribute("aria-hidden","true");
+        bar.style.cssText="grid-row:"+(L+2)+";grid-column:"+(a+1)+"/"+(z+2); bar.style.setProperty("--hc","var(--h-"+r.c+")"); wk.appendChild(bar);
+      });
+      box.appendChild(wk);
+    }
+    const a=key(new Date(y,m,1)), z=key(end);
+    if(!rs.some(r=>r.s<=z&&r.e>=a)) box.appendChild(el("p","mempty","이 달에는 표시한 기간이 없습니다. 아래 Highlight에서 추가해 보세요."));
+  }
+  function openDay(k){
+    const t=parse(k), i=MONTHS.findIndex(([y,m])=>y===t.getFullYear()&&m===t.getMonth()); if(i<0) return;
+    goMonth(i); showTab("cal"); const c=grid.querySelector('.cell[data-k="'+k+'"]'); if(c) c.scrollIntoView({block:"start"});
+  }
   function renderRanges(){
     const rs=(state.ranges||[]).slice().sort((a,b)=>a.s<b.s?-1:a.s>b.s?1:a.e<b.e?-1:1);
     const laneEnd=[], lane={};
     rs.forEach(r=>{let i=0;while(laneEnd[i]&&laneEnd[i]>=r.s)i++;laneEnd[i]=r.e;lane[r.id]=i;});
+    renderMonth(rs);
     // chips
     const chips=document.getElementById("hlChips"); chips.textContent="";
     const hiddenN=rs.filter(rangeHidden).length, listRs=rs.filter(r=>!rangeHidden(r));
@@ -2384,7 +2433,7 @@ mark.hl-blue,.rtsw.hl-blue{background:#cfe8ff}mark.hl-orange,.rtsw.hl-orange{bac
     document.body.dataset.tab=t;
     tabbar.querySelectorAll("button").forEach(b=>{ if(b.dataset.t===t) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
     if(!phone.matches) return;
-    const p={check:"notesPanel",memo:"freePanel",plan:"hlPanel"}[t]; if(p) document.getElementById(p).open=true;
+    const p={check:"notesPanel",memo:"freePanel"}[t]; if(p) document.getElementById(p).open=true;
     if(was!==t) window.scrollTo(0,tabY[t]||0);
   }
   tabbar.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; closePop(); hideTip();
