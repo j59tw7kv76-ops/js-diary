@@ -2434,16 +2434,16 @@ mark.hl-blue,.rtsw.hl-blue{background:#cfe8ff}mark.hl-orange,.rtsw.hl-orange{bac
     tabbar.querySelectorAll("button").forEach(b=>{ if(b.dataset.t===t) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
     if(!phone.matches) return;
     const p={check:"notesPanel",memo:"freePanel"}[t]; if(p) document.getElementById(p).open=true;
-    if(was!==t) window.scrollTo(0,tabY[t]||0);
+    if(was!==t){ window.scrollTo(0,tabY[t]||0); if(t==="cal"&&tabY.cal==null) toToday(); } // 달력을 처음 열 때는 오늘로
   }
   tabbar.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; closePop(); hideTip();
-    if(b.dataset.t==="cal"&&document.body.dataset.tab==="cal"){ document.getElementById("monToday").click(); toToday(); } // 달력에서 한 번 더 누르면 오늘로
+    if(b.dataset.t===document.body.dataset.tab&&/^(cal|plan)$/.test(b.dataset.t)){ document.getElementById("monToday").click(); if(b.dataset.t==="plan") window.scrollTo(0,0); } // 달력·월간에서 한 번 더 누르면 오늘(이번 달)로
     else showTab(b.dataset.t); });
   document.getElementById("monToday").addEventListener("click",()=>{ if(phone.matches) toToday(); });
   document.getElementById("lookOpen").addEventListener("click",()=>{ if(phone.matches) showTab("cal"); });
   function placeTools(){ // 휴대폰에서는 PDF·마감 단추를 더보기로 옮김
     (phone.matches?document.querySelector(".meta"):document.querySelector(".monthnav")).append(document.getElementById("pdfOpen"),monCloseBtn); }
-  phone.addEventListener("change",placeTools); placeTools(); showTab("cal");
+  phone.addEventListener("change",placeTools); placeTools(); showTab("plan"); // 앱을 열면 월간 탭부터
   build();
   // 휴대폰에서 이번 달을 열면 오늘 날짜로 이동
   try{ if(matchMedia("(max-width: 640px)").matches){ const t=grid.querySelector(".cell.today"); if(t) setTimeout(()=>t.scrollIntoView({block:"start"}),0); } }catch(e){}
